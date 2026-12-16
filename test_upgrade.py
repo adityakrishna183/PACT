@@ -130,6 +130,40 @@ class CloudDemo(unittest.TestCase):
                 self.assertEqual(r["vendor"], x["vendor"])
                 self.assertTrue(x["qty"] / 2 <= r["qty"] <= x["qty"] * 2)
 
+    def test_partial_replay_keeps_previous_report(self):
+        from contextlib import chdir
+        from tempfile import TemporaryDirectory
+
+        import cloud
+
+        rows = seed.history()
+        first = [r for r in rows if r["vendor"] == seed.SUPPLIERS[0]]
+        oldest = min(first, key=lambda r: r["date"])
+        partial = [{"document_id": r["id"]} for r in first if r != oldest]
+        with (
+            TemporaryDirectory() as folder,
+            chdir(folder),
+            patch.object(cloud, "configure"),
+            patch.object(preload, "inventory", return_value={}),
+            patch.object(preload, "audit", return_value=(rows, [], [], [])),
+            patch.object(memory, "post", return_value={"results": partial}) as post,
+        ):
+            output = Path("public/replay.json")
+            output.parent.mkdir()
+            output.write_text("previous report")
+            with self.assertRaisesRegex(SystemExit, oldest["id"]):
+                replay.run()
+            self.assertEqual(output.read_text(), "previous report")
+            self.assertEqual(post.call_count, 1)
+
+    def test_replay_reproduces_every_saved_case(self):
+        saved = json.loads(Path("public/replay.json").read_text())
+        cases = []
+        for vendor in seed.SUPPLIERS:
+            rows = [r for r in seed.history() if r["vendor"] == vendor]
+            cases.extend(replay.score(rows, {r["id"] for r in rows}))
+        self.assertEqual(cases, saved["cases"])
+
     def test_history_switch_disables_retrieval(self):
         with (
             patch.object(memory, "post") as request,

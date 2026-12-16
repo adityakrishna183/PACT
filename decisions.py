@@ -14,7 +14,14 @@ def comparable(q, rows):
     )
 
 
+def budget_error(qty, budget):
+    if budget is not None and budget < qty:
+        return f"Enter at least ₹{qty:,} for {qty:,} units (₹1 per unit), or leave the budget blank."
+
+
 def prices(q, hits):
+    if problem := budget_error(q["qty"], q["budget"]):
+        raise ValueError(problem)
     current = q["events"][-1]["reply"] if q["events"] else q["ask"]
     ref = hits[0] if hits else None
     target = round(q["ask"] * 0.95)

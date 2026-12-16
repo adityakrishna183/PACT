@@ -134,6 +134,8 @@ def coverage():
 
 @app.post("/api/new")
 def new(q: Quote):
+    if problem := decisions.budget_error(q.qty, q.budget):
+        raise HTTPException(422, problem)
     with store() as data:
         n = seed.quote(next_id(data), q.vendor, q.product, q.qty, q.ask)
         n.update(q.model_dump())
@@ -142,6 +144,9 @@ def new(q: Quote):
 
 
 def strategy(q, rows, on):
+    # Earlier versions could store a quote with less than ₹1 per unit.
+    if problem := decisions.budget_error(q["qty"], q["budget"]):
+        raise HTTPException(422, problem)
     hits, source, reflection, warn = (
         memory.recall(q, rows) if on else ([], "Memory off", "", "")
     )

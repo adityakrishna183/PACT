@@ -20,12 +20,18 @@ def summary(cases):
 
 
 def score(rows, found):
+    # A later order must never crowd an earlier one out of the candidate pool.
+    # Require complete supplier coverage, then filter by date before ranking.
+    missing = {r["id"] for r in rows} - found
+    if missing:
+        raise ValueError(
+            f"Incomplete replay for {rows[0]['vendor']}. Missing orders: "
+            + ", ".join(sorted(missing))
+        )
     cases = []
     for r in sorted(rows, key=lambda v: v["date"]):
         q = seed.quote(0, r["vendor"], r["product"], r["qty"], r["ask"])
-        # No missing matches are dropped. A miss scores the default quote-only strategy.
-        prior = decisions.comparable(q, [x for x in rows if x["date"] < r["date"]])
-        hits = [x for x in prior if x["id"] in found]
+        hits = decisions.comparable(q, [x for x in rows if x["date"] < r["date"]])
         cases.append(
             dict(
                 order=r["id"],
@@ -37,7 +43,7 @@ def score(rows, found):
                 without=decisions.prices(q, [])["target"],
                 withMemory=decisions.prices(q, hits)["target"],
                 source=hits[0]["id"] if hits else None,
-                eligible=len(prior),
+                eligible=len(hits),
             )
         )
     return cases
@@ -74,7 +80,10 @@ def run():
             r["id"] for r in rows
         }
         returned.update(ids)
-        cases += score(rows, ids)
+        try:
+            cases += score(rows, ids)
+        except ValueError as exc:
+            raise SystemExit(f"{exc}. Previous report left unchanged.") from exc
         print(vendor, len(ids), "of", len(rows), flush=True)
     report = dict(
         verified=len(ok),
@@ -85,7 +94,10 @@ def run():
         cases=cases,
     )
     print(report["all"], report["eligible"], len(returned))
-    Path("public/replay.json").write_text(json.dumps(report, indent=2))
+    output = Path("public/replay.json")
+    temporary = output.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(report, indent=2))
+    temporary.replace(output)
 
 
 if __name__ == "__main__":

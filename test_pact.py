@@ -71,6 +71,44 @@ class Workflow(unittest.TestCase):
             400,
         )
 
+    def test_whole_rupee_budget_boundary(self):
+        quote = {
+            "vendor": "Supplier",
+            "product": "Pens",
+            "qty": 10,
+            "ask": 100,
+            "days": 7,
+            "warranty": 1,
+        }
+        before = self.client.get("/api/state").json()["quotes"]
+        invalid = self.post("new", **quote, budget=9)
+        self.assertEqual(invalid.status_code, 422)
+        self.assertIn("₹10", invalid.json()["detail"])
+        self.assertEqual(self.client.get("/api/state").json()["quotes"], before)
+        for budget, target in ((10, 1), (19, 1), (None, 95)):
+            key = self.post("new", **quote, budget=budget).json()["id"]
+            strategy = self.post("strategy/" + key + "?on=false").json()
+            self.assertEqual(strategy["target"], target)
+            result = self.post(
+                "action/" + key, action="offer", revision=0, amount=strategy["opening"]
+            )
+            self.assertEqual(result.status_code, 200)
+            if budget:
+                self.assertEqual(
+                    self.post("action/" + key, action="close", revision=1).status_code,
+                    400,
+                )
+
+    def test_legacy_budget_rejected_before_memory_lookup(self):
+        from server import store
+
+        with store() as data:
+            data["quotes"][0]["budget"] = 1
+            key = data["quotes"][0]["id"]
+        with patch.object(memory, "recall") as recall:
+            self.assertEqual(self.post("strategy/" + key).status_code, 422)
+            recall.assert_not_called()
+
     def test_import(self):
         def upload(name):
             return self.client.post(
