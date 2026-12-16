@@ -2,13 +2,13 @@
 
 This is a single-user HackWithHyderabad demonstration. Choose a quote, compare the strategy with memory off and on, edit a counteroffer, simulate the supplier’s response and record the agreed terms. No email is sent and no real purchase is placed.
 
-See [the live walkthrough and methodology](submission/JUDGES.md), [supplementary 58-second test replay](public/PACT-Demo.mp4), [historical results](public/replay.json) and [one-page Hindsight explanation](submission/PACT-Hindsight.pdf).
+See [the live walkthrough and methodology](submission/JUDGES.md), [historical results](public/replay.json) and [one-page Hindsight explanation](submission/PACT-Hindsight.pdf).
 
-The 90-second team demo is distributed separately as `PACT-Judges-Cut.mp4`. The shorter in-app replay illustrates separate test runs.
+The 90-second team demo is distributed separately as `PACT-Judges-Cut.mp4`.
 
 ## Start with Groq and Hindsight Cloud
 
-On the configured Mac, double-click Start-Cloud.command in the original pact folder. Keep the Terminal window open. Visit http://127.0.0.1:8733 in Brave. Press Control+C in that window to stop. The page immediately offers a quote-only estimate while the live review runs. Wait for Hindsight and the order references before claiming memory was used. Reviews can take a minute. After 75 seconds the browser stops waiting and offers a retry. If you typed your own draft, the review leaves it intact. Toggling back to the same round can reuse its last successful review for two minutes. Use the refresh icon for a fresh request.
+On the configured Mac, run `bash Start-Cloud.command` from the project folder. Keep the Terminal window open. Visit http://127.0.0.1:8733 in Brave. Press Control+C in that window to stop. The page immediately offers a quote-only estimate while the live review runs. Wait for Hindsight and the order references before claiming memory was used. Reviews can take a minute. After 75 seconds the browser stops waiting and offers a retry. If you typed your own draft, the review leaves it intact. Toggling back to the same round can reuse its last successful review for two minutes. Use the refresh icon for a fresh request.
 
 For another installation, extract the ZIP and use Python 3.13. This source archive requires a frontend build using Node 22. Create your own Hindsight bank and obtain a key from each provider. Verify the Groq plan is Free and check that Hindsight has promotional credits with automatic recharging disabled. In the extracted pact folder run the following.
 
@@ -36,7 +36,7 @@ Check Hindsight billing and run preload.py without arguments again after process
 bash Start-Cloud.command
 ```
 
-Choose **Memory replay** for the recorded test. **Verify bank now** independently checks the current bank. For a new evaluation run `.venv/bin/python replay.py` then `npm ci && npm run build`. The replay uses 20 Hindsight searches. Watching the existing video or viewing the saved report makes no AI requests.
+Choose **Memory replay** for the recorded test. **Verify bank now** independently checks the current bank. For a new evaluation run `.venv/bin/python replay.py` then `npm ci && npm run build`. The replay uses 20 Hindsight searches. Viewing the saved report makes no AI requests.
 
 ### What the cloud version does
 
@@ -47,7 +47,7 @@ Choose **Memory replay** for the recorded test. **Verify bank now** independentl
 
 ## Start with local AI instead
 
-On an Apple silicon Mac with Python 3.13 and Node 22 or 23 with npm, keep the extracted pact folder together and double-click Start-Pact.command, or run the following in the project folder.
+On an Apple silicon Mac with Python 3.13 and Node 22 or 23 with npm, run the following in the project folder.
 
 ```sh
 bash Start-Pact.command
