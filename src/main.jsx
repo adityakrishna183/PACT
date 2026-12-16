@@ -35,7 +35,6 @@ import {
   IndianRupee,
   BookOpen,
   Laptop,
-  ShoppingCart,
   Database,
   ArrowLeft,
   Copy,
@@ -67,7 +66,7 @@ const nav = [
   ["Overview", LayoutDashboard],
   ["Negotiations", Handshake],
   ["Suppliers", Building2],
-  ["Memory explorer", BrainCircuit],
+  ["Memory explorer", BookOpen],
   ["Data sources", Database],
   ["Memory replay", Activity],
 ];
@@ -112,8 +111,8 @@ function Logo() {
   return (
     <div className="logo">
       <svg width="34" height="34" viewBox="0 0 32 32">
-        <path fill="#55e0b2" d="M3 6L14 0h11l5 6-6 6H11v13l-8 5z" />
-        <path fill="#19af88" d="M13 14h11l6-6v8l-7 6H13z" />
+        <path fill="#184b40" d="M3 6L14 0h11l5 6-6 6H11v13l-8 5z" />
+        <path fill="#8da790" d="M13 14h11l6-6v8l-7 6H13z" />
       </svg>
       PACT
     </div>
@@ -193,18 +192,12 @@ function Evidence({ r, open }) {
     </button>
   );
 }
-function Metric({ icon: Icon, label, value, sub, i, go }) {
+function Metric({ label, value, sub, go }) {
   return (
-    <button className={"card metric t" + i} onClick={go}>
-      <div className="flex items-center gap-2.5">
-        <b className="tile">
-          <Icon />
-        </b>
-        {label}
-      </div>
-      <h2>{value}</h2>
-      <p>{sub}</p>
-      <ArrowUpRight className="corner" />
+    <button className="metric" onClick={go}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{sub}</small>
     </button>
   );
 }
@@ -274,12 +267,6 @@ function Graph({ rows }) {
           onMouseLeave={() => show(null)}
           className="plot"
         >
-          <defs>
-            <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="#12aa83" stopOpacity=".21" />
-              <stop offset="1" stopColor="#12aa83" stopOpacity=".01" />
-            </linearGradient>
-          </defs>
           {[0, 1, 2, 3, 4].map((i) => (
             <g key={i}>
               <text x="1" y={y((top * i) / 4) + 4}>
@@ -287,32 +274,31 @@ function Graph({ rows }) {
               </text>
               <path
                 d={"M56 " + y((top * i) / 4) + "H580"}
-                stroke="#e5eae9"
+                stroke="#e3e4dc"
                 strokeDasharray="4 4"
               />
             </g>
           ))}
-          <path d={line("paid") + "L576 171H56Z"} fill="url(#fill)" />
           <path
             d={line("ask")}
             fill="none"
-            stroke="#9daac2"
+            stroke="#b39b77"
             strokeWidth="2"
             strokeDasharray="5 4"
           />
           <path
             d={line("paid")}
             fill="none"
-            stroke="#069a76"
-            strokeWidth="2.8"
+            stroke="#22644e"
+            strokeWidth="2.4"
           />
           {m.map((d, i) => (
             <g key={i}>
               <circle
                 cx={x(i)}
                 cy={y(d.paid)}
-                r="4"
-                stroke="#079a76"
+                r="3.4"
+                stroke="#22644e"
                 strokeWidth="2.2"
                 fill="white"
               />
@@ -406,47 +392,35 @@ function Home({ rows, active, vendors, go, open, inspect, showVendor, start }) {
     <>
       <Title
         title="Procurement overview"
-        sub="Track your negotiations, spending and supplier performance."
+        sub={
+          recent ? "Latest order recorded on " + date(recent.date) : undefined
+        }
       >
-        <div className="flex flex-wrap gap-2">
-          <button className="btn" onClick={() => go(5)}>
-            <Activity />
-            Memory replay
-          </button>
-          {start}
-        </div>
+        {start}
       </Title>
-      <div className="metrics">
+      <div className="metrics card">
         <Metric
           label="Open negotiations"
-          icon={Handshake}
           value={active.length}
           sub={short(sum(active, (q) => amt(q) * q.qty)) + " under review"}
-          i={0}
           go={() => go(1)}
         />
         <Metric
           label="Total spend"
-          icon={ShoppingCart}
           value={short(gross - saved)}
           sub={rows.length + " completed orders"}
-          i={1}
           go={() => go(3)}
         />
         <Metric
           label="Negotiated savings"
-          icon={TrendingDown}
           value={short(saved)}
           sub={((100 * saved) / gross).toFixed(1) + "% below initial quotes"}
-          i={2}
           go={() => go(3)}
         />
         <Metric
           label="Suppliers"
-          icon={Building2}
           value={vendors.length}
           sub={new Set(active.map((q) => q.vendor)).size + " with open quotes"}
-          i={3}
           go={() => go(2)}
         />
       </div>
@@ -454,9 +428,7 @@ function Home({ rows, active, vendors, go, open, inspect, showVendor, start }) {
         <Graph rows={rows} />
         <section className="card signals">
           <div className="between">
-            <h2>
-              <BrainCircuit /> Memory insights
-            </h2>
+            <h2>Supplier notes</h2>
             <button aria-label="View memory" onClick={() => go(3)}>
               <ArrowUpRight />
             </button>
@@ -464,7 +436,7 @@ function Home({ rows, active, vendors, go, open, inspect, showVendor, start }) {
           {[
             [
               Truck,
-              "Delivery risk",
+              "Longest delay",
               late.vendor +
                 " delivered " +
                 late.delay +
@@ -476,9 +448,9 @@ function Home({ rows, active, vendors, go, open, inspect, showVendor, start }) {
             ],
             [
               TrendingDown,
-              "Largest price reduction",
+              "Biggest reduction",
               best.vendor +
-                " closed " +
+                " agreed to " +
                 short(saving(best)) +
                 " below the initial quote.",
               best,
@@ -502,9 +474,7 @@ function Home({ rows, active, vendors, go, open, inspect, showVendor, start }) {
               key={t}
               onClick={() => inspect(r)}
             >
-              <b className="tile">
-                <Icon />
-              </b>
+              <Icon className="note-icon" />
               <div>
                 <strong>{t}</strong>
                 <p>{s}</p>
@@ -528,6 +498,7 @@ function Home({ rows, active, vendors, go, open, inspect, showVendor, start }) {
 }
 function Directory({
   page,
+  active,
   rows,
   quotes,
   vendors,
@@ -547,9 +518,12 @@ function Directory({
         sub={
           [
             "",
-            "Review new quotes, counteroffers and closed deals.",
-            "Explore past orders and delivery performance.",
-            "Inspect the source records behind supplier recommendations.",
+            active.length +
+              " open · " +
+              (quotes.length - active.length) +
+              " closed",
+            vendors.length + " suppliers in your directory",
+            "Find a past order by supplier, product or order number.",
           ][page]
         }
       >
@@ -909,7 +883,6 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
               toggle(!on);
             }}
           >
-            <BrainCircuit />
             Memory {on ? "on" : "off"} <i />
           </button>
         )}
@@ -1204,7 +1177,7 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
               <section className="card">
                 <div className="between">
                   <h2>
-                    <BrainCircuit /> Evidence ({s.hits.length})
+                    <FileText /> Source orders ({s.hits.length})
                   </h2>
                   <button
                     aria-label="Refresh strategy"
@@ -1452,10 +1425,12 @@ function App() {
     <div className={slim ? "app slim" : "app"}>
       <aside>
         <Logo />
-        <small>WORKSPACE</small>
+
         {nav.map(([t, I], i) => (
           <button
             title={t}
+            aria-current={page === i ? "page" : undefined}
+            aria-label={t}
             key={t}
             className={page === i ? "selected" : ""}
             onClick={() => go(i)}
@@ -1466,21 +1441,6 @@ function App() {
           </button>
         ))}
         <div className="grow" />
-        <button className="mode" onClick={() => go(4)}>
-          <Database />
-          <div>
-            <strong>
-              {online
-                ? "Hindsight + Qwen"
-                : status?.cloud
-                  ? "Hindsight + Groq"
-                  : live
-                    ? "Check services"
-                    : "Local memory"}
-            </strong>
-            <p>{rows.length} purchase records</p>
-          </div>
-        </button>
         <div className="account">
           <b>AK</b>
           <div>
@@ -1500,15 +1460,16 @@ function App() {
           <strong>{nav[page][0]}</strong>
           <div className="grow" />
           <button
+            title="View data sources and service status"
             className={"demo " + (online || status?.cloud ? "ready" : "")}
             onClick={() => go(4)}
           >
             {online
-              ? "Local AI · Demo"
+              ? "Sample workspace"
               : status?.local
                 ? "Check local AI"
                 : status?.cloud
-                  ? "Cloud · Demo"
+                  ? "Sample workspace"
                   : "Demo workspace"}
           </button>
         </header>

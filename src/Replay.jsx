@@ -1,13 +1,8 @@
 import React, { useState, useEffect } from "react";
-import {
-  ArrowRight,
-  BrainCircuit,
-  CheckCircle2,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
 const money = (n) =>
   "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-export function Replay({ inspect, rows, open, quotes, repeat, groq, status }) {
+export function Replay({ inspect, rows, groq, status }) {
   const [data, set] = useState(),
     [vendor, pick] = useState("Vertex Electronics"),
     [check, update] = useState(""),
@@ -49,50 +44,28 @@ export function Replay({ inspect, rows, open, quotes, repeat, groq, status }) {
   const summary = matchOnly ? data.eligible : data.all;
   const list = data.cases.filter((x) => x.vendor === vendor);
   const options = [...new Set(data.cases.map((x) => x.vendor))];
-  const q = quotes.find((v) => v.id === "NEG-151");
   return (
     <>
-      <div className="between flex-wrap gap-3">
-        <div>
-          <h1>Memory replay</h1>
-          <p>
-            Recorded Hindsight test ·{" "}
-            {new Date(data.generated).toLocaleDateString("en-IN")} · fictional
-            orders
-          </p>
-        </div>
-        {q && (
-          <button
-            className="primary"
-            onClick={() => (q.closed ? repeat(q) : open(q))}
-          >
-            Try the Vertex negotiation <ArrowRight />
-          </button>
-        )}
+      <div className="pagehead">
+        <h1>Memory replay</h1>
+        <p>
+          Sample orders reviewed on{" "}
+          {new Date(data.generated).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+        </p>
       </div>
-      <details className="card">
-        <summary>Watch the 58-second demo · captioned test replay</summary>
-        <video
-          controls
-          playsInline
-          preload="none"
-          style={{ width: "100%", borderRadius: 12, marginTop: 16 }}
-          aria-label="PACT demo. Captioned replay of two fictional scenarios."
-          src="/PACT-Demo.mp4"
-        />
-      </details>
       <section className="replay-head">
         <div>
-          <span>
-            <BrainCircuit /> HINDSIGHT CLOUD
-          </span>
           <h2>
-            {data.retrieved} of {data.verified} sample orders recalled
+            Hindsight found {data.retrieved} of {data.verified} orders
           </h2>
           <p>
-            Each supplier search returned order references. For each price
-            calculation, PACT used only earlier orders for the same item between
-            half and twice the quantity.
+            For each estimate, PACT looked at earlier orders for the same item
+            from the same supplier. It compared quantities between half and
+            twice the order size.
           </p>
         </div>
         {groq && status?.release === 2 && (
@@ -110,7 +83,7 @@ export function Replay({ inspect, rows, open, quotes, repeat, groq, status }) {
       </section>
       <section className="card replay">
         <div className="between flex-wrap gap-3">
-          <h2>How close was the target?</h2>
+          <h2>How close were the estimates?</h2>
           <select
             aria-label="Replay sample"
             value={matchOnly ? "eligible" : "all"}
@@ -123,7 +96,8 @@ export function Replay({ inspect, rows, open, quotes, repeat, groq, status }) {
           </select>
         </div>
         <p>
-          Average distance from the agreed price per unit. Smaller is better.
+          The bars show how far each estimate was from the agreed unit price, on
+          average. Shorter is better.
         </p>
         {[
           ["Memory off", summary.before],
@@ -149,13 +123,13 @@ export function Replay({ inspect, rows, open, quotes, repeat, groq, status }) {
           <span>{summary.further} further away</span>
         </div>
         <small>
-          These are historical comparisons. A closer estimate does not guarantee
-          savings. The supplier simulator did not generate these scores.
+          This compares estimates with past prices. It measures accuracy, not
+          savings.
         </small>
       </section>
       <section className="card replay">
         <div className="between flex-wrap gap-3">
-          <h2>Follow one supplier over time</h2>
+          <h2>Order history by supplier</h2>
           <select
             aria-label="Replay supplier"
             value={vendor}
@@ -216,7 +190,7 @@ export function Replay({ inspect, rows, open, quotes, repeat, groq, status }) {
           </table>
         </div>
         <a href="/replay.json" download>
-          Download the 150 results ↓
+          Download all {data.all.n} results ↓
         </a>
       </section>
     </>
