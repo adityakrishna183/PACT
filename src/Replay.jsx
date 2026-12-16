@@ -10,7 +10,18 @@ export function Replay({ inspect, rows, groq, status }) {
   useEffect(() => {
     fetch("/replay.json")
       .then((r) => r.json())
-      .then(set)
+      .then((report) => {
+        if (
+          !Number.isInteger(report.verified) ||
+          report.verified <= 0 ||
+          report.retrieved !== report.verified ||
+          report.cases?.length !== report.verified
+        ) {
+          set({ incomplete: true });
+          return;
+        }
+        set(report);
+      })
       .catch(() => set(null));
   }, []);
   async function verify() {
@@ -39,6 +50,13 @@ export function Replay({ inspect, rows, groq, status }) {
         {data === null
           ? "Run replay.py to generate the sample report."
           : "Reading the replay…"}
+      </p>
+    );
+  if (data.incomplete)
+    return (
+      <p role="alert" className="notice">
+        The replay is incomplete. Check the sample orders and rerun replay.py
+        before comparing estimates.
       </p>
     );
   const summary = matchOnly ? data.eligible : data.all;

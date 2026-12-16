@@ -3,10 +3,23 @@ function nearestEven(value) {
   const floor = Math.floor(value);
   return value - floor === 0.5 ? floor + (floor % 2) : Math.round(value);
 }
-export function quotePreview(q, on) {
+export function budgetTooSmall({ qty, budget }) {
+  return budget != null && budget !== "" && Number(budget) < Number(qty);
+}
+
+export function offerLimit(q) {
   const current = q.events.at(-1)?.reply ?? q.ask;
-  const cap = q.budget ? Math.floor(q.budget / q.qty) : current;
-  const target = Math.max(1, Math.min(current, cap, nearestEven(q.ask * 0.95)));
+  return q.budget == null || q.budget === ""
+    ? current
+    : Math.min(current, Math.floor(q.budget / q.qty));
+}
+
+export function quotePreview(q, on) {
+  if (budgetTooSmall(q)) return null;
+  const target = Math.max(
+    1,
+    Math.min(offerLimit(q), nearestEven(q.ask * 0.95)),
+  );
   const step = target >= 5000 ? 100 : 1;
   return {
     target,

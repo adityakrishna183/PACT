@@ -1,6 +1,7 @@
+import { createRecordSync } from "./records.mjs";
 import { Replay, Trace } from "./Replay.jsx";
 import React, { useState as use, useEffect, useRef } from "react";
-import { quotePreview } from "./preview.mjs";
+import { budgetTooSmall, offerLimit, quotePreview } from "./preview.mjs";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -85,7 +86,7 @@ async function api(path, body, signal) {
   const r = await fetch(
     "/api/" + path,
     body === undefined
-      ? {}
+      ? { signal }
       : {
           method: "POST",
           signal,
@@ -617,6 +618,7 @@ function NewQuote({ create, close, prefill }) {
     [raw, text] = use(""),
     [msg, say] = use(""),
     [busy, wait] = use(false);
+  const invalidBudget = budgetTooSmall(form);
   function parse(s) {
     text(s);
     const find = (re) => s.match(re)?.[1]?.trim() || "";
@@ -642,6 +644,7 @@ function NewQuote({ create, close, prefill }) {
     <form
       onSubmit={async (e) => {
         e.preventDefault();
+        if (invalidBudget) return;
         wait(true);
         try {
           await create({ ...form, budget: form.budget || null });
@@ -702,7 +705,17 @@ function NewQuote({ create, close, prefill }) {
             {v}
             <input
               type={i < 2 ? "text" : "number"}
-              min={k === "warranty" ? 0 : 1}
+              min={
+                k === "warranty"
+                  ? 0
+                  : k === "budget"
+                    ? Number(form.qty) || 1
+                    : 1
+              }
+              aria-invalid={k === "budget" && invalidBudget}
+              aria-describedby={
+                k === "budget" && invalidBudget ? "budget-hint" : undefined
+              }
               required={k !== "budget"}
               value={form[k]}
               onChange={(e) => set({ ...form, [k]: e.target.value })}
@@ -710,19 +723,26 @@ function NewQuote({ create, close, prefill }) {
           </label>
         ))}
       </div>
-      <p>
-        {msg || "Use fictional, comparable pre-tax INR quotes in this demo."}
-      </p>
+      {invalidBudget ? (
+        <p className="notice" id="budget-hint" role="alert">
+          For {form.qty} units, enter at least {money(form.qty)} (₹1 per unit)
+          or leave the budget blank.
+        </p>
+      ) : (
+        <p>
+          {msg || "Use fictional, comparable pre-tax INR quotes in this demo."}
+        </p>
+      )}
       <div className="between mt-5">
         <strong>{money(form.ask * form.qty)}</strong>
-        <button className="primary" disabled={busy}>
+        <button className="primary" disabled={busy || invalidBudget}>
           Review strategy <ArrowRight />
         </button>
       </div>
     </form>
   );
 }
-function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
+function Workspace({ q, inspect, applyReceipt, go, repeat, live, groq }) {
   const [on, toggle] = use(true),
     [s, set] = use(null),
     [offer, price] = use(""),
@@ -736,7 +756,9 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
   const reviews = useRef(new Map());
   const [reviewing, setReviewing] = use(false);
   const last = q.events.at(-1),
-    current = amt(q);
+    current = amt(q),
+    limit = offerLimit(q),
+    invalidBudget = budgetTooSmall(q);
   function letter(n, t, question = s?.question) {
     return (
       "Dear " +
@@ -767,7 +789,7 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
     );
   }
   useEffect(() => {
-    if (q.closed) return;
+    if (q.closed || invalidBudget) return;
     const revision = q.events.length;
     const cacheKey = [revision, on, count].join("/");
     const recent = reviews.current.get(cacheKey);
@@ -821,7 +843,7 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q.id, q.events.length, on, count, q.closed]);
+  }, [q.id, q.events.length, on, count, q.closed, invalidBudget]);
   async function act(action, extra = {}) {
     wait(true);
     say("");
@@ -831,7 +853,8 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
         revision: q.events.length,
         ...extra,
       });
-      await refresh();
+      close(false);
+      void applyReceipt(receipt);
       if (action === "close")
         say(
           receipt.synced === true
@@ -842,13 +865,28 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
               ? "Hindsight unavailable. Saved locally and ready for retry on next review."
               : "Saved locally.",
         );
-      close(false);
     } catch (e) {
       say(e.message);
     } finally {
       wait(false);
     }
   }
+  if (!q.closed && invalidBudget)
+    return (
+      <>
+        <button className="link" onClick={() => go(1)}>
+          <ArrowLeft /> Negotiations / {q.id}
+        </button>
+        <h1>{q.vendor}</h1>
+        <p className="notice" role="alert">
+          This quote needs at least {money(q.qty)} for {q.qty} units. Start a
+          new quote with a higher budget or leave it blank.
+        </p>
+        <button className="primary" onClick={() => repeat(q)}>
+          New quote for supplier
+        </button>
+      </>
+    );
   const ref = s?.hits[0],
     late = s?.hits.filter((r) => r.delay > 0) || [];
   return (
@@ -963,7 +1001,7 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
                       <input
                         type="number"
                         min={1}
-                        max={current}
+                        max={limit}
                         value={offer}
                         onChange={(e) => {
                           dirty.current = q.events.length;
@@ -988,6 +1026,21 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
                       </select>
                     </label>
                   </div>
+                  {+offer > limit && (
+                    <p role="alert" className="notice">
+                      The maximum offer is {money(limit)} per unit
+                      {limit < current
+                        ? " within your budget"
+                        : " at the current price"}
+                      .
+                    </p>
+                  )}
+                  {last && current > limit && (
+                    <p className="hint">
+                      The supplier’s price is over budget. Negotiate further
+                      before recording this deal.
+                    </p>
+                  )}
                   <label>
                     Counteroffer draft
                     <textarea
@@ -1007,7 +1060,12 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
                   <div className="flex flex-wrap gap-2 mt-4">
                     <button
                       className="primary"
-                      disabled={pending || !+offer || +offer > current}
+                      disabled={
+                        pending ||
+                        !Number.isInteger(+offer) ||
+                        +offer < 1 ||
+                        +offer > limit
+                      }
                       onClick={() =>
                         act("offer", { amount: +offer, tactic, note: draft })
                       }
@@ -1018,7 +1076,7 @@ function Workspace({ q, inspect, refresh, go, repeat, live, groq }) {
                     {last && (
                       <button
                         className="btn"
-                        disabled={pending}
+                        disabled={pending || current > limit}
                         onClick={() => close(true)}
                       >
                         Record deal
@@ -1372,13 +1430,27 @@ function App() {
     [vendor, v] = use(null),
     [slim, collapse] = use(false),
     [err, error] = use("");
-  async function refresh() {
-    set(await api("state"));
-  }
+  const [{ refresh, applyReceipt }] = use(() =>
+    createRecordSync(
+      () => api("state", undefined, AbortSignal.timeout(15000)),
+      set,
+      error,
+    ),
+  );
   useEffect(() => {
-    refresh().catch((e) => error(e.message));
+    void refresh();
   }, []);
-  if (!data) return <div className="p-12">{err || "Opening PACT…"}</div>;
+  const refreshNotice = err && (
+    <div className="notice" role="alert">
+      {data && "Your changes were saved. "}
+      {err}{" "}
+      <button className="link" onClick={refresh}>
+        <RefreshCw /> Retry refresh
+      </button>
+    </div>
+  );
+  if (!data)
+    return <div className="p-12">{refreshNotice || "Opening PACT…"}</div>;
   let { rows, quotes, live, groq } = data;
   rows = [...rows].sort((a, b) => b.date.localeCompare(a.date));
   const vendors = [
@@ -1474,6 +1546,7 @@ function App() {
           </button>
         </header>
         <article>
+          {refreshNotice}
           {status?.cloud && status.release !== 2 && (
             <div className="notice">
               The earlier version is still running. In its Terminal window,
@@ -1484,7 +1557,7 @@ function App() {
           {q ? (
             <Workspace
               key={key}
-              {...{ q, inspect, refresh, go, repeat, live, groq }}
+              {...{ q, inspect, applyReceipt, go, repeat, live, groq }}
             />
           ) : page === 0 ? (
             <Home {...props} />
@@ -1547,9 +1620,9 @@ function App() {
             <NewQuote
               prefill={modal.item}
               create={async (f) => {
-                let q = await api("new", f);
-                await refresh();
-                open(q);
+                const created = await api("new", f);
+                void applyReceipt(created);
+                open(created);
               }}
             />
           )}
